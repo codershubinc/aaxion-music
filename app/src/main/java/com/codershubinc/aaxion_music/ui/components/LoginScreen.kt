@@ -1,29 +1,40 @@
 package com.codershubinc.aaxion_music.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.codershubinc.aaxion_music.R
+import com.codershubinc.aaxion_music.ui.designsystem.AaxionMusicWordmark
+import com.codershubinc.aaxion_music.ui.designsystem.AmoledGlassBackground
+import com.codershubinc.aaxion_music.ui.designsystem.GlassButton
+import com.codershubinc.aaxion_music.ui.designsystem.GlassCard
+import com.codershubinc.aaxion_music.ui.designsystem.GlassPillIconButton
+import com.codershubinc.aaxion_music.ui.theme.*
 import com.codershubinc.aaxion_music.utils.AaxionServiceInfo
-import com.codershubinc.aaxion_music.utils.TokenManager
 import com.codershubinc.aaxion_music.utils.HttpClient
-import kotlinx.coroutines.Dispatchers
+import com.codershubinc.aaxion_music.utils.TokenManager
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 @Composable
 fun LoginScreen(
@@ -32,230 +43,222 @@ fun LoginScreen(
     onRetryDiscovery: () -> Unit
 ) {
     val context = LocalContext.current
-    val tokenManager = remember { TokenManager(context) }
-    
+    val tokenManager = remember { TokenManager.getInstance(context) }
+    val accent = LocalAccentColor.current
+    val scope = rememberCoroutineScope()
+
+    val discoveredUrl = remember(serverInfo) {
+        if (serverInfo != null && serverInfo.host.isNotBlank() && serverInfo.host != "Unknown" && serverInfo.port > 0) {
+            "http://${serverInfo.host}:${serverInfo.port}"
+        } else ""
+    }
+
+    var manualServerUrl by remember(discoveredUrl) {
+        mutableStateOf(
+            discoveredUrl.ifBlank {
+                tokenManager.getServerUrl().orEmpty().ifBlank { tokenManager.getLastActiveUrl().orEmpty() }
+            }
+        )
+    }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var isLoggingIn by remember { mutableStateOf(false) }
     var loginError by remember { mutableStateOf<String?>(null) }
-    var loginSuccess by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
 
-    // Pure AMOLED Black Background
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (serverInfo == null || serverInfo.host.isBlank()){
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = "Warning",
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(48.dp).padding(bottom = 16.dp)
-            )
-            Text(
-                text = "No Server Found",
-                color = MaterialTheme.colorScheme.onBackground,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Please ensure your Aaxion device is on the same network and try again.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-            Button(
-                onClick = onRetryDiscovery,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                shape = MaterialTheme.shapes.extraLarge
-            ) {
-                Text(
-                    text = "Retry Discovery",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-            }
-            return@Column
-        }
+    val activeTargetUrl = manualServerUrl.trim().trimEnd('/')
 
-        Text(
-            text = "SERVER DETECTED",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelLarge,
-            letterSpacing = 2.sp
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            shape = RoundedCornerShape(24.dp)
+    AmoledGlassBackground(accentColor = accent) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            Image(
+                painter = painterResource(id = R.drawable.aaxion_music_logo),
+                contentDescription = "Aaxion Music",
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(CornerRadiusMedium))
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AaxionMusicWordmark(suffixColor = accent, primaryFontSize = 24.sp, suffixFontSize = 20.sp)
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            GlassCard(
+                modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
+                accentHighlight = accent
             ) {
-                // Connection Header
                 Row(
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .background(if (loginSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, shape = RoundedCornerShape(50))
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "Connected to ${serverInfo.name}",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                ServerInfoRow(label = "IP Address", value = serverInfo.host)
-                ServerInfoRow(label = "Port", value = serverInfo.port.toString())
-            }
-        }
-        
-        Spacer(modifier = Modifier.height(32.dp))
-        
-        OutlinedTextField(
-            value = username,
-            onValueChange = { username = it },
-            label = { Text("Username") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        )
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text("Password") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        )
-
-        if (loginError != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = loginError ?: "",
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
-        } else if (loginSuccess) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Login successful!",
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        
-        Spacer(modifier = Modifier.height(32.dp))
-        
-        Button(
-            onClick = {
-                isLoggingIn = true
-                loginError = null
-                loginSuccess = false
-                coroutineScope.launch {
-                    val url = "http://${serverInfo.host}:${serverInfo.port}/auth/login"
-                    val payload = JSONObject().apply {
-                        put("username", username)
-                        put("password", password)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(if (discoveredUrl.isNotBlank()) AaxionSuccess else TextTertiary)
+                        )
+                        Text(
+                            text = if (discoveredUrl.isNotBlank()) {
+                                "Server Found: ${serverInfo?.deviceName?.ifBlank { serverInfo.name }}"
+                            } else {
+                                "Manual or Discovered Host"
+                            },
+                            color = TextPrimary,
+                            fontSize = 13.5.sp,
+                            fontFamily = ModernSans,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
-                    val result = HttpClient.postJson(url, payload)
-                    isLoggingIn = false
-                    result.fold(
-                        onSuccess = { response ->
-                            try {
-                                val jsonResponse = JSONObject(response)
-                                if (jsonResponse.has("token")) {
-                                    val token = jsonResponse.getString("token")
-                                    tokenManager.saveToken(token)
-                                    loginSuccess = true
-                                    onLoginSuccess()
-                                } else {
-                                    loginError = "Invalid response from server"
-                                }
-                            } catch (e: Exception) {
-                                loginError = "Faied to parse server response"
-                            }
-                        },
-                        onFailure = { e ->
-                            loginError = e.message ?: "Login failed"
-                        }
+                    GlassPillIconButton(
+                        onClick = onRetryDiscovery,
+                        icon = Icons.Default.Refresh,
+                        contentDescription = "Scan LAN",
+                        size = 32.dp,
+                        iconSize = 16.dp,
+                        tint = accent,
+                        accentHighlight = accent
                     )
                 }
-            },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            enabled = !isLoggingIn && username.isNotBlank() && password.isNotBlank(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ),
-            shape = MaterialTheme.shapes.extraLarge
-        ) {
-            if (isLoggingIn) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    strokeWidth = 2.dp
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                val fieldColors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = TextPrimary,
+                    unfocusedTextColor = TextPrimary,
+                    focusedContainerColor = Surface2,
+                    unfocusedContainerColor = Surface2,
+                    focusedBorderColor = accent,
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                    focusedLabelColor = accent,
+                    unfocusedLabelColor = TextSecondary,
+                    cursorColor = accent
                 )
-            } else {
-                Text(
-                    text = "Login",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold
+
+                OutlinedTextField(
+                    value = manualServerUrl,
+                    onValueChange = { manualServerUrl = it },
+                    label = { Text("Server URI") },
+                    placeholder = { Text("http://192.168.1.150:8080") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(CornerRadiusPill),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text("Username") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(CornerRadiusPill),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(CornerRadiusPill),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (loginError != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = loginError.orEmpty(),
+                        color = AaxionDanger,
+                        fontSize = 12.sp,
+                        fontFamily = ModernSans
                     )
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                GlassButton(
+                    text = "Sign In",
+                    isPrimary = true,
+                    isLoading = isLoggingIn,
+                    enabled = activeTargetUrl.isNotBlank() && username.isNotBlank() && password.isNotBlank(),
+                    accentColor = accent,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        isLoggingIn = true
+                        loginError = null
+                        scope.launch {
+                            val normalizedUrl = if (activeTargetUrl.startsWith("http://", ignoreCase = true) ||
+                                activeTargetUrl.startsWith("https://", ignoreCase = true)
+                            ) {
+                                activeTargetUrl
+                            } else {
+                                "http://$activeTargetUrl"
+                            }
+
+                            val payload = JSONObject().apply {
+                                put("username", username.trim())
+                                put("password", password)
+                            }
+                            var res = HttpClient.postJson("$normalizedUrl/api/v1/auth/login", payload)
+                            if (res.isFailure && res.exceptionOrNull()?.message?.startsWith("HTTP 404") == true) {
+                                res = HttpClient.postJson("$normalizedUrl/auth/login", payload)
+                            }
+                            isLoggingIn = false
+                            res.fold(
+                                onSuccess = { body ->
+                                    runCatching {
+                                        val json = JSONObject(body)
+                                        val master = json.optString("token", "")
+                                        val access = json.optString("access_token", "").ifBlank { master }
+                                        val devObj = json.optJSONObject("device_info")
+                                        val devId = devObj?.optString("id", "").orEmpty()
+                                        val devName = devObj?.optString("name", "").orEmpty()
+                                        if (access.isBlank()) {
+                                            loginError = "Invalid server login response"
+                                        } else {
+                                            tokenManager.saveAuthSession(
+                                                accessToken = access,
+                                                masterToken = master.ifBlank { access },
+                                                username = username.trim(),
+                                                deviceId = devId,
+                                                deviceName = devName
+                                            )
+                                            tokenManager.saveLastActiveUrl(normalizedUrl)
+                                            if (normalizedUrl.startsWith("https://", ignoreCase = true)) {
+                                                tokenManager.saveServerUrl(normalizedUrl)
+                                            }
+                                            onLoginSuccess()
+                                        }
+                                    }.onFailure {
+                                        loginError = "Failed to parse login response"
+                                    }
+                                },
+                                onFailure = { err ->
+                                    loginError = err.message ?: "Authentication failed"
+                                }
+                            )
+                        }
+                    }
                 )
             }
         }
-    }
-}
-
-
-@Composable
-private fun ServerInfoRow(label: String, value: String) {
-    Column {
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = value,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodyLarge
-        )
     }
 }

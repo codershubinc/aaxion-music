@@ -1,28 +1,38 @@
 package com.codershubinc.aaxion_music.ui.components.music
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Router
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.codershubinc.aaxion_music.R
+import com.codershubinc.aaxion_music.ui.designsystem.AaxionMusicWordmark
+import com.codershubinc.aaxion_music.ui.designsystem.GlassButton
+import com.codershubinc.aaxion_music.ui.designsystem.GlassDialog
+import com.codershubinc.aaxion_music.ui.designsystem.InsetGlassDivider
+import com.codershubinc.aaxion_music.ui.theme.*
 import com.codershubinc.aaxion_music.utils.ConnectionMode
 import com.codershubinc.aaxion_music.utils.ServerSelector
 
@@ -35,104 +45,72 @@ fun SidebarWrapper(
     onOpenSettings: () -> Unit,
     onModeChange: () -> Unit
 ) {
-    Box(
-        modifier = modifier.padding(12.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(24.dp))
-                .background(AmoledBlack)
-                .padding(16.dp)
-        ) {
-            SidebarContent(isMobile, onCloseDrawer, onLogout, onOpenSettings, onModeChange)
-        }
-    }
-}
-
-@Composable
-fun SidebarContent(isMobile: Boolean, onCloseDrawer: () -> Unit, onLogout: () -> Unit, onOpenSettings: () -> Unit, onModeChange: () -> Unit) {
     val context = LocalContext.current
+    val accent = LocalAccentColor.current
     val serverSelector = remember { ServerSelector(context) }
     var connectionMode by remember { mutableStateOf(serverSelector.getConnectionMode()) }
-    
     var showNoBackupDialog by remember { mutableStateOf(false) }
 
-    var selectedIndex by remember { mutableIntStateOf(0) }
-    val menuItems = listOf(
-        Pair(Icons.Default.Home, "Home"),
-        Pair(Icons.Default.Search, "Search"),
-        Pair(Icons.Default.Settings, "Settings")
-    )
-
-    Column(modifier = Modifier.fillMaxSize()) {
-       Row(
-           verticalAlignment = Alignment.Bottom
-       ) {
-           Text(
-               text = "AAXION",
-               color = Color.White,
-               style = MaterialTheme.typography.headlineMedium,
-               modifier = Modifier.padding(bottom = 32.dp, start = 16.dp, top = 16.dp)
-           )
-           Text(
-               text = "music",
-               color  = Color.Gray,
-               style = MaterialTheme.typography.headlineSmall.copy(
-                   fontStyle = FontStyle.Italic,
-                   fontFamily = FontFamily.Cursive
-               ),
-               modifier = Modifier.padding(bottom = 32.dp, start = 16.dp, top = 0.dp)
-           )
-       }
-
-        menuItems.forEachIndexed { index, item ->
-            val isSelected = index == selectedIndex
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (isSelected) Color(0xFF18181B) else Color.Transparent)
-                    .clickable {
-                        selectedIndex = index
-                        if (item.second == "Settings") {
-                            onOpenSettings()
-                        }
-                        if (isMobile) onCloseDrawer()
-                    }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = item.first,
-                    contentDescription = item.second,
-                    tint = if (isSelected) CyanAccent else Zinc400,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Text(
-                    text = item.second,
-                    color = if (isSelected) Color.White else Zinc400,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
+    Column(
+        modifier = modifier
+            .background(Surface1)
+            .border(width = 1.dp, brush = GlassBrushes.specularBorder(), shape = RoundedCornerShape(0.dp))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.aaxion_music_logo),
+                contentDescription = "Aaxion Music",
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(CornerRadiusChip))
+            )
+            AaxionMusicWordmark(suffixColor = accent, primaryFontSize = 17.sp, suffixFontSize = 15.sp)
         }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = Color(0xFF27272A))
+        InsetGlassDivider(startIndent = 0.dp)
 
-        // Connection Mode Toggles
+        SidebarNavItem(
+            icon = Icons.Default.LibraryMusic,
+            label = "Music Library",
+            isSelected = true,
+            accent = accent,
+            onClick = { if (isMobile) onCloseDrawer() }
+        )
+
+        SidebarNavItem(
+            icon = Icons.Default.Settings,
+            label = "Settings",
+            isSelected = false,
+            accent = accent,
+            onClick = {
+                if (isMobile) onCloseDrawer()
+                onOpenSettings()
+            }
+        )
+
+        InsetGlassDivider(startIndent = 0.dp)
+
         Text(
-            "Connection Mode",
-            color = Zinc400,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(start = 16.dp, bottom = 12.dp)
+            text = "CONNECTION MODE",
+            color = TextTertiary,
+            fontSize = 10.sp,
+            fontFamily = JetBrainsMono,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
         )
 
         ConnectionModeItem(
             icon = Icons.Default.Wifi,
             label = "Auto",
             isSelected = connectionMode == ConnectionMode.Auto,
+            accent = accent,
             onClick = {
                 connectionMode = ConnectionMode.Auto
                 serverSelector.setConnectionMode(ConnectionMode.Auto)
@@ -143,6 +121,7 @@ fun SidebarContent(isMobile: Boolean, onCloseDrawer: () -> Unit, onLogout: () ->
             icon = Icons.Default.Router,
             label = "Local Only",
             isSelected = connectionMode == ConnectionMode.LocalOnly,
+            accent = accent,
             onClick = {
                 connectionMode = ConnectionMode.LocalOnly
                 serverSelector.setConnectionMode(ConnectionMode.LocalOnly)
@@ -153,6 +132,7 @@ fun SidebarContent(isMobile: Boolean, onCloseDrawer: () -> Unit, onLogout: () ->
             icon = Icons.Default.Language,
             label = "Remote Only",
             isSelected = connectionMode == ConnectionMode.RemoteOnly,
+            accent = accent,
             onClick = {
                 if (serverSelector.hasBackupUrlConfigured()) {
                     connectionMode = ConnectionMode.RemoteOnly
@@ -166,96 +146,107 @@ fun SidebarContent(isMobile: Boolean, onCloseDrawer: () -> Unit, onLogout: () ->
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // No Backup URL Dialog
-        if (showNoBackupDialog) {
-            AlertDialog(
-                onDismissRequest = { showNoBackupDialog = false },
-                icon = { Icon(Icons.Default.Language, contentDescription = null, tint = CyanAccent) },
-                title = { Text("Backup URL Missing") },
-                text = { 
-                    Text("You haven't configured a remote server URL yet. Please go to Settings to add one.") 
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showNoBackupDialog = false
-                        onOpenSettings()
-                    }) {
-                        Text("Go to Settings", color = CyanAccent)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showNoBackupDialog = false }) {
-                        Text("Cancel", color = Color.Gray)
-                    }
-                },
-                containerColor = Color(0xFF18181B),
-                titleContentColor = Color.White,
-                textContentColor = Zinc400
-            )
-        }
-
-        // Logout Button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CornerRadiusPill))
                 .clickable { onLogout() }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                contentDescription = "Logout",
-                tint = Color(0xFFEF4444), // Red for logout
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(16.dp))
+            Icon(Icons.AutoMirrored.Filled.ExitToApp, "Sign Out", tint = AaxionDanger, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Text("Sign Out", color = AaxionDanger, fontSize = 13.5.sp, fontFamily = ModernSans, fontWeight = FontWeight.SemiBold)
+        }
+    }
+
+    if (showNoBackupDialog) {
+        GlassDialog(
+            onDismissRequest = { showNoBackupDialog = false },
+            title = "Backup URL Missing",
+            accentHighlight = accent,
+            confirmButton = {
+                GlassButton(
+                    text = "Settings",
+                    isPrimary = true,
+                    accentColor = accent,
+                    onClick = {
+                        showNoBackupDialog = false
+                        onOpenSettings()
+                    }
+                )
+            },
+            dismissButton = {
+                GlassButton(text = "Cancel", isPrimary = false, accentColor = accent, onClick = { showNoBackupDialog = false })
+            }
+        ) {
             Text(
-                text = "Logout",
-                color = Color(0xFFEF4444),
-                style = MaterialTheme.typography.bodyLarge
+                text = "You haven't configured a remote HTTPS/tunnel server URL yet.",
+                color = TextSecondary,
+                fontSize = 13.sp,
+                fontFamily = ModernSans
             )
         }
     }
 }
 
 @Composable
-private fun ConnectionModeItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun SidebarNavItem(
+    icon: ImageVector,
     label: String,
     isSelected: Boolean,
+    accent: Color,
     onClick: () -> Unit
 ) {
+    val shape = RoundedCornerShape(CornerRadiusPill)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) CyanAccent.copy(alpha = 0.1f) else Color.Transparent)
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .clip(shape)
+            .background(if (isSelected) accent.copy(alpha = 0.14f) else Color.Transparent)
+            .then(
+                if (isSelected) Modifier.border(1.dp, GlassBrushes.specularBorder(accent), shape) else Modifier
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (isSelected) CyanAccent else Zinc400,
-            modifier = Modifier.size(20.dp)
-        )
+        Icon(icon, label, tint = if (isSelected) accent else TextSecondary, modifier = Modifier.size(20.dp))
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = label,
-            color = if (isSelected) Color.White else Zinc400,
-            style = MaterialTheme.typography.bodyMedium
+            color = if (isSelected) TextPrimary else TextSecondary,
+            fontSize = 13.5.sp,
+            fontFamily = ModernSans,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
         )
-        if (isSelected) {
-            Spacer(modifier = Modifier.weight(1f))
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = null,
-                tint = CyanAccent,
-                modifier = Modifier.size(16.dp)
-            )
-        }
     }
 }
 
+@Composable
+private fun ConnectionModeItem(
+    icon: ImageVector,
+    label: String,
+    isSelected: Boolean,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(CornerRadiusPill)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (isSelected) accent.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, label, tint = if (isSelected) accent else TextSecondary, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(label, color = if (isSelected) TextPrimary else TextSecondary, fontSize = 13.sp, fontFamily = ModernSans)
+        if (isSelected) {
+            Spacer(modifier = Modifier.weight(1f))
+            Icon(Icons.Default.Check, null, tint = accent, modifier = Modifier.size(16.dp))
+        }
+    }
+}
