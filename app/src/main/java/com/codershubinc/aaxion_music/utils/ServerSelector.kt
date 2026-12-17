@@ -7,34 +7,35 @@ enum class ConnectionMode {
     Auto, LocalOnly, RemoteOnly
 }
 
-/**
- * Handles the logic of selecting between a locally discovered server (LAN)
- * and a manually configured backup server (DNS/HTTPS).
- */
 class ServerSelector(context: Context) {
-    private val tokenManager = TokenManager(context)
+    private val tokenManager = TokenManager.getInstance(context)
 
-    /**
-     * Determines the active server base URL based on the current mode and availability.
-     */
     fun getActiveServerUrl(discoveredService: AaxionServiceInfo?): String {
         val mode = getConnectionMode()
-        val backupUrl = tokenManager.getServerUrl()?.trimEnd('/') ?: ""
-        val localUrl = if (discoveredService != null && discoveredService.host != "Unknown") {
+        val backupUrl = tokenManager.getServerUrl()?.trim()?.trimEnd('/') ?: ""
+        val localUrl = if (discoveredService != null &&
+            discoveredService.host.isNotBlank() &&
+            discoveredService.host != "Unknown" &&
+            discoveredService.port > 0
+        ) {
             "http://${discoveredService.host}:${discoveredService.port}"
         } else ""
 
-        return when (mode) {
-            ConnectionMode.LocalOnly -> localUrl
+        val selected = when (mode) {
+            ConnectionMode.LocalOnly -> localUrl.ifBlank { tokenManager.getLastActiveUrl().orEmpty() }
             ConnectionMode.RemoteOnly -> backupUrl
-            ConnectionMode.Auto -> localUrl.ifBlank { backupUrl }
+            ConnectionMode.Auto -> localUrl.ifBlank { backupUrl }.ifBlank { tokenManager.getLastActiveUrl().orEmpty() }
         }
+        if (selected.isNotBlank()) {
+            tokenManager.saveLastActiveUrl(selected)
+        }
+        return selected
     }
 
     fun getConnectionMode(): ConnectionMode {
         return try {
             ConnectionMode.valueOf(tokenManager.getConnectionMode())
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             ConnectionMode.Auto
         }
     }
@@ -43,34 +44,25 @@ class ServerSelector(context: Context) {
         tokenManager.saveConnectionMode(mode.name)
     }
 
-    fun hasBackupUrlConfigured(): Boolean {
-        return !tokenManager.getServerUrl().isNullOrBlank()
-    }
+    fun hasBackupUrlConfigured(): Boolean = !tokenManager.getServerUrl().isNullOrBlank()
 
-    /**
-     * Returns a human-readable source label
-     */
     fun getSourceLabel(discoveredService: AaxionServiceInfo?): String {
         val url = getActiveServerUrl(discoveredService)
-        val backupUrl = tokenManager.getServerUrl()?.trimEnd('/') ?: ""
-        
+        val backupUrl = tokenManager.getServerUrl()?.trim()?.trimEnd('/') ?: ""
         return when {
             url.isBlank() -> "Disconnected"
-            url == backupUrl -> "Remote (DNS)"
+            url == backupUrl && backupUrl.isNotBlank() -> "Remote (Tunnel/DNS)"
             else -> "Local (LAN)"
         }
     }
 
-    /**
-     * Helper to split a URL into host and port
-     */
     fun getHostAndPort(url: String): Pair<String, Int> {
         return try {
             val parsedUrl = URL(url)
             val host = parsedUrl.host
             val port = if (parsedUrl.port != -1) parsedUrl.port else if (parsedUrl.protocol == "https") 443 else 80
             Pair(host, port)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             Pair("", 0)
         }
     }
