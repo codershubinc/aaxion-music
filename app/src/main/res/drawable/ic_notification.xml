@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Upper-right crystal shard -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.0,2.5 L16.8,11.2 L14.2,12.6 L10.3,5.6 Z" />
+    <!-- Left bevel + angled crossbar shard -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.8,7.0 L11.5,10.2 L7.8,16.5 L16.6,11.6 L17.9,13.9 L3.2,21.0 Z" />
+    <!-- Lower-right crystal foot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18.4,15.1 L21.4,21.0 L16.8,21.0 L14.8,17.4 L16.0,16.4 Z" />
+</vector>
